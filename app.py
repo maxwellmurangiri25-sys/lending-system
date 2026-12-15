@@ -1,29 +1,29 @@
-from flask import Flask, request, redirect, session, render_template_string
-import json, os
+import os, json
+from flask import Flask, request, redirect, render_template_string
+import psycopg2
 
 app = Flask(__name__)
-app.secret_key = "siri123"
-
-DATABASE_URL = os.environ.get("DATABASE_URL")
 
 def get_conn():
-    if DATABASE_URL:
-        import psycopg2
-        return psycopg2.connect(DATABASE_URL)
-    return None
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        return None
+    return psycopg2.connect(url)
 
 def load_data():
     conn = get_conn()
     if conn:
-        cur = conn.cursor()
-        cur.execute("CREATE TABLE IF NOT EXISTS store (id INT PRIMARY KEY, data JSONB)")
-        cur.execute("SELECT data FROM store WHERE id=1")
-        row = cur.fetchone()
-        conn.commit(); cur.close(); conn.close()
-        if row:
-            d = row[0]
-            return d.get("customers", []), d.get("loans", [])
-        return [], []
+        try:
+            cur = conn.cursor()
+            cur.execute("CREATE TABLE IF NOT EXISTS store (id INT PRIMARY KEY, data JSONB)")
+            cur.execute("SELECT data FROM store WHERE id=1")
+            row = cur.fetchone()
+            cur.close(); conn.close()
+            if row:
+                d = row[0]
+                return d.get("customers", []), d.get("loans", [])
+        except Exception as e:
+            print("load error", e)
     if os.path.exists("data.json"):
         try:
             with open("data.json", "r") as f:
@@ -37,12 +37,80 @@ def save_data():
     conn = get_conn()
     data = {"customers": customers, "loans": loans}
     if conn:
-        cur = conn.cursor()
-        cur.execute("CREATE TABLE IF NOT EXISTS store (id INT PRIMARY KEY, data JSONB)")
-        cur.execute("INSERT INTO store (id, data) VALUES (1, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data", [json.dumps(data)])
-        conn.commit(); cur.close(); conn.close()
-        return
+        try:
+            cur = conn.cursor()
+            cur.execute("CREATE TABLE IF NOT EXISTS store (id INT PRIMARY KEY, data JSONB)")
+            cur.execute("INSERT INTO store (id, data) VALUES (1, %s) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data", [json.dumps(data)])
+            conn.commit(); cur.close(); conn.close()
+            return
+        except Exception as e:
+            print("save error", e)
     with open("data.json", "w") as f:
         json.dump(data, f)
 
 customers, loans = load_data()
+
+HTML = """
+<!DOCTYPE html><html><head><title>Lending System</title>
+<style>body{font-family:Arial;margin:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}input{padding:6px;margin:3px}</style>
+</head><body>
+<h1>Lending System</h1>
+<h2>Add Customer</h2>
+<form action="/add_customer" method="post">
+<input name="name" placeholder="Name" required>
+<input name="phone" placeholder="Phone" required>
+<input name="id_number" placeholder="ID Number">
+<button>Add Customer</button></form>
+<h2>Customers</h2>
+<table><tr><th>Name</th><th>Phone</th><th>ID</th><th>Action</th></tr>
+{% for c in customers %}<tr><td>{{c.name}}</td><td>{{c.phone}}</td><td>{{c.id_number}}</td>
+<td><a href="/delete_customer/{{loop.index0}}">Delete</a></td></tr>{% endfor %}</table>
+<h2>Add Loan</h2>
+<form action="/add_loan" method="post">
+<input name="customer" placeholder="Customer Name" required>
+<input name="amount" type="number" placeholder="Amount" required>
+<input name="interest" type="number" placeholder="Interest %" value="10">
+<button>Add Loan</button></form>
+<h2>Loans</h2>
+<table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Action</th></tr>
+{% for l in loans %}<tr><td>{{l.customer}}</td><td>{{l.amount}}</td><td>{{l.interest}}%</td><td>{{l.total}}</td>
+<td><a href="/delete_loan/{{loop.index0}}">Delete</a></td></tr>{% endfor %}</table>
+</body></html>
+"""
+
+@app.route("/")
+def index():
+    return render_template_string(HTML, customers=customers, loans=loans)
+
+@app.route("/add_customer", methods=["POST"])
+def add_customer():
+    customers.append({"name": request.form.get("name"), "phone": request.form.get("phone"), "id_number": request.form.get("id_number")})
+    save_data()
+    return redirect("/")
+
+@app.route("/add_loan", methods=["POST"])
+def add_loan():
+    try:
+        amount = float(request.form.get("amount", 0))
+        interest = float(request.form.get("interest", 10))
+    except:
+        amount, interest = 0, 10
+    total = amount + (amount * interest / 100)
+    loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total})
+    save_data()
+    return redirect("/")
+
+@app.route("/delete_customer/<int:i>")
+def delete_customer(i):
+    if 0 <= i < len(customers):
+        customers.pop(i); save_data()
+    return redirect("/")
+
+@app.route("/delete_loan/<int:i>")
+def delete_loan(i):
+    if 0 <= i < len(loans):
+        loans.pop(i); save_data()
+    return redirect("/")
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
