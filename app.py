@@ -100,6 +100,16 @@ def add_loan():
     save_data()
     return redirect("/")
 
+@app.route("/")
+def home():
+    html = "<h1>Lending System</h1><h2>Customers</h2>"
+    for c in customers:
+        html += f"<p>{c}</p>"
+    html += "<h2>Loans</h2>"
+    for l in loans:
+        html += f"<p>{l}</p>"
+    return html
+
 @app.route("/delete_customer/<int:i>")
 def delete_customer(i):
     if 0 <= i < len(customers):
