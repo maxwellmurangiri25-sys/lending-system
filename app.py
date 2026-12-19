@@ -72,10 +72,8 @@ HTML = """
 <input name="interest" type="number" placeholder="Interest %" value="10">
 <button>Add Loan</button></form>
 <h2>Loans</h2>
-<table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Action</th></tr>
-{% for l in loans %}<tr><td>{{l.customer}}</td><td>{{l.amount}}</td><td>{{l.interest}}%</td><td>{{l.total}}</td>
-<td><a href="/delete_loan/{{loop.index0}}">Delete</a></td></tr>{% endfor %}</table>
-</body></html>
+<table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Paid</th><th>Balance</th><th>Pay</th><th>Action</th></tr>
+{% for l in loans %}<tr><td>{{l.customer}}</td><td>{{l.amount}}</td><td>{{l.interest}}%</td><td>{{l.total}}</td><td>{{l.get('paid',0)}}</td><td>{{l.total - l.get('paid',0)}}</td><td><form action="/pay_loan/{{loop.index0}}" method="post" style="margin:0"><input name="pay" type="number" placeholder="Amount" required style="width:80px;display:inline"><button>Pay</button></form></td><td><a href="/delete_loan/{{loop.index0}}">Delete</a></td></tr>{% endfor %}</table>
 """
 
 @app.route("/")
@@ -96,23 +94,19 @@ def add_loan():
     except:
         amount, interest = 0, 10
     total = amount + (amount * interest / 100)
-    loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total})
+    loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total, "paid":0})
     save_data()
     return redirect("/")
 
 
 
-@app.route("/delete_customer/<int:i>")
-def delete_customer(i):
-    if 0 <= i < len(customers):
-        customers.pop(i); save_data()
-    return redirect("/")
-
-@app.route("/delete_loan/<int:i>")
-def delete_loan(i):
+@app.route("/pay_loan/<int:i>", methods=["POST"])
+def pay_loan(i):
     if 0 <= i < len(loans):
-        loans.pop(i); save_data()
+        try:
+            pay = float(request.form.get("pay", 0))
+        except:
+            pay = 0
+        loans[i]["paid"] = loans[i].get("paid", 0) + pay
+        save_data()
     return redirect("/")
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
