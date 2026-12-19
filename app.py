@@ -99,16 +99,27 @@ def add_loan():
     loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total})
     save_data()
     return redirect("/")
-
 @app.route("/")
 def home():
-    html = "<h1>Lending System</h1><h2>Customers</h2>"
+    html = """
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+    body{font-family:Arial;margin:0;background:#f2f2f2}
+    .top{background:#0b6e4f;color:white;padding:20px;text-align:center}
+    .card{background:white;margin:15px;padding:15px;border-radius:12px}
+    .btn{display:block;background:#0b6e4f;color:white;text-align:center;padding:14px;border-radius:10px;text-decoration:none;margin:10px 0;font-weight:bold}
+    </style>
+    <div class="top"><h2>LENDING SYSTEM</h2><p>Karibu</p></div>
+    <div class="card"><h3>Customers</h3>
+    """
     for c in customers:
         html += f"<p>{c}</p>"
-    html += "<h2>Loans</h2>"
+    html += "</div><div class='card'><h3>Loans</h3>"
     for l in loans:
         html += f"<p>{l}</p>"
+    html += "</div><a class='btn' href='/add_customer'>+ ADD CUSTOMER</a><a class='btn' href='/add_loan'>+ ADD LOAN</a></div>"
     return html
+
 
 @app.route("/delete_customer/<int:i>")
 def delete_customer(i):
