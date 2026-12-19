@@ -74,6 +74,8 @@ HTML = """
 <h2>Loans</h2>
 <table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Paid</th><th>Balance</th><th>Pay</th><th>Action</th></tr>
 {% for l in loans %}<tr><td>{{l.customer}}</td><td>{{l.amount}}</td><td>{{l.interest}}%</td><td>{{l.total}}</td><td>{{l.get('paid',0)}}</td><td>{{l.total - l.get('paid',0)}}</td><td><form action="/pay_loan/{{loop.index0}}" method="post" style="margin:0"><input name="pay" type="number" placeholder="Amount" required style="width:80px;display:inline"><button>Pay</button></form></td><td><a href="/delete_loan/{{loop.index0}}">Delete</a></td></tr>{% endfor %}</table>
+<input id="q" onkeyup="doSearch()" placeholder="Search customer..." style="margin:15px;padding:12px;width:90%;border:1px solid #ccc;border-radius:8px">
+<script>function doSearch(){var q=document.getElementById('q').value.toLowerCase();document.querySelectorAll('table tr').forEach(function(r,i){if(i==0)return;r.style.display=r.textContent.toLowerCase().includes(q)?'':'none'})}</script>
 """
 
 @app.route("/")
