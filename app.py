@@ -79,7 +79,7 @@ HTML = """
 """
 
 @app.route("/")
-def index()
+def index():
     changed=False
       for l in loans:
     try:
