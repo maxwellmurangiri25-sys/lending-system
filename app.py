@@ -1,7 +1,7 @@
 import os, json
 from flask import Flask, request, redirect, render_template_string
 import psycopg2
-
+from datetime import date, timedelta
 app = Flask(__name__)
 
 def get_conn():
@@ -80,6 +80,19 @@ HTML = """
 
 @app.route("/")
 def index():
+        changed = False
+    for l in loans:
+        try:
+            last = date.fromisoformat(str(l.get("last_interest") or date.today()))
+        except:
+            last = date.today()
+        weeks = (date.today() - last).days // 7
+        if weeks > 0:
+            l["total"] = l.get("total", 0) + l.get("amount", 0) * l.get("interest", 0) / 100 * weeks
+            l["last_interest"] = str(last + timedelta(days=weeks*7))
+            changed = True
+    if changed:
+        save_data()
     return render_template_string(HTML, customers=customers, loans=loans)
 
 @app.route("/add_customer", methods=["POST"])
@@ -96,7 +109,7 @@ def add_loan():
     except:
         amount, interest = 0, 10
     total = amount + (amount * interest / 100)
-    loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total, "paid":0})
+    loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total, "paid":0, "last_interest": str(date.today())})
     save_data()
     return redirect("/")
 
