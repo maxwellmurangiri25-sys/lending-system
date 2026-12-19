@@ -79,9 +79,9 @@ HTML = """
 """
 
 @app.route("/")
-def index():
-        changed = False
-    for l in loans:
+def index()
+changed = False
+for l in loans:
         try:
             last = date.fromisoformat(str(l.get("last_interest") or date.today()))
         except:
