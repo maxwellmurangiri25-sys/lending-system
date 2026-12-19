@@ -80,7 +80,7 @@ HTML = """
 
 @app.route("/")
 def index():
-    customers,loans = load_data()
+    loans = apply_weekly()
     return render_template_string(HTML, customers=customers, loans=loans)
 
 @app.route("/add_customer", methods=["POST"])
@@ -113,3 +113,24 @@ def pay_loan(i):
         loans[i]["paid"] = loans[i].get("paid", 0) + pay
         save_data()
     return redirect("/")
+
+def apply_weekly():
+    today = date.today()
+    changed = False
+    for l in loans:
+        last_str = l.get("last_interest")
+        if last_str:
+            try:
+                last = date.fromisoformat(last_str)
+            except:
+                last = today
+        else:
+            last = today
+        weeks = (today - last).days // 7
+        if weeks > 0:
+            l["total"] = round(l.get("total", 0) + l.get("principal", 0) * 0.1 * weeks, 2)
+            l["last_interest"] = str(today)
+            changed = True
+    if changed:
+        save_data()
+    return loans
