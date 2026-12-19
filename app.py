@@ -52,7 +52,7 @@ customers, loans = load_data()
 
 HTML = """
 <!DOCTYPE html><html><head><title>Lending System</title>
-<style>body{font-family:Arial;margin:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}input{padding:6px;margin:3px}</style>
+<style>body{font-family:Arial;margin:0;background:#f2f2f2}h1{background:#0b6e4f;color:white;margin:0;padding:20px;text-align:center}h2{margin:15px}form,table{background:white;margin:15px;padding:15px;border-radius:12px}input{display:block;width:90%;padding:12px;margin:8px 0;border:1px solid #ccc;border-radius:8px}button{background:#0b6e4f;color:white;padding:12px 20px;border:none;border-radius:8px;font-weight:bold}table{width:95%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}</style>
 </head><body>
 <h1>Lending System</h1>
 <h2>Add Customer</h2>
@@ -99,26 +99,7 @@ def add_loan():
     loans.append({"customer": request.form.get("customer"), "amount": amount, "interest": interest, "total": total})
     save_data()
     return redirect("/")
-@app.route("/")
-def home():
-    html = """
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-    body{font-family:Arial;margin:0;background:#f2f2f2}
-    .top{background:#0b6e4f;color:white;padding:20px;text-align:center}
-    .card{background:white;margin:15px;padding:15px;border-radius:12px}
-    .btn{display:block;background:#0b6e4f;color:white;text-align:center;padding:14px;border-radius:10px;text-decoration:none;margin:10px 0;font-weight:bold}
-    </style>
-    <div class="top"><h2>LENDING SYSTEM</h2><p>Karibu</p></div>
-    <div class="card"><h3>Customers</h3>
-    """
-    for c in customers:
-        html += f"<p>{c}</p>"
-    html += "</div><div class='card'><h3>Loans</h3>"
-    for l in loans:
-        html += f"<p>{l}</p>"
-    html += "</div><a class='btn' href='/add_customer'>+ ADD CUSTOMER</a><a class='btn' href='/add_loan'>+ ADD LOAN</a></div>"
-    return html
+
 
 
 @app.route("/delete_customer/<int:i>")
