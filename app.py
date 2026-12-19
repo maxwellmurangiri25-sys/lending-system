@@ -80,9 +80,15 @@ HTML = """
 
 @app.route("/")
 def index():
+    q = request.args.get("q", "").lower().strip()
     loans = apply_weekly()
-    return render_template_string(HTML, customers=customers, loans=loans)
-
+    
+    filtered_customers = customers
+    filtered_loans = loans
+    if q:
+        filtered_customers = [c for c in customers if q in c.get("name", "").lower() or q in c.get("phone", "").lower()]
+        filtered_loans = [l for l in loans if q in l.get("customer", "").lower()]
+    return render_template_string(HTML, customers=filtered_customers, loans=filtered_loans)
 @app.route("/add_customer", methods=["POST"])
 def add_customer():
     customers.append({"name": request.form.get("name"), "phone": request.form.get("phone"), "id_number": request.form.get("id_number")})
