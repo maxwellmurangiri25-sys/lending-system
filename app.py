@@ -80,7 +80,7 @@ HTML = """
 
 @app.route("/")
 def index():
-    loans = load_data()
+    customers,loans = load_data()
     return render_template_string(HTML, customers=customers, loans=loans)
 
 @app.route("/add_customer", methods=["POST"])
