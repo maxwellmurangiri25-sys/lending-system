@@ -80,19 +80,7 @@ HTML = """
 
 @app.route("/")
 def index():
-    changed=False
-      for l in loans:
-    try:
-               last = date.fromisoformat(str(l.get("last_interest") or date.today()))
-     except:
-                last = date.today()
-         weeks = (date.today() - last).days // 7
-     if weeks > 0:
-                   l["total"] = l.get("total", 0) + l.get("amount", 0) * l.get("interest", 0) / 100 * weeks
-            l["last_interest"] = str(last + timedelta(days=weeks*7))
-            changed = True
-    if changed:
-        save_data()
+    loans = load_data()
     return render_template_string(HTML, customers=customers, loans=loans)
 
 @app.route("/add_customer", methods=["POST"])
