@@ -14,7 +14,6 @@ def init_db():
     cur.execute("CREATE TABLE IF NOT EXISTS customers (id SERIAL PRIMARY KEY, name TEXT, id_no TEXT, tel TEXT)")
     cur.execute("CREATE TABLE IF NOT EXISTS loans (id SERIAL PRIMARY KEY, customer TEXT, amount INT, interest INT, total INT, date TEXT, status TEXT DEFAULT 'Active')")
     cur.execute("""CREATE TABLE IF NOT EXISTS loan_forms (
-    cur.execute("CREATE TABLE IF NOT EXISTS payments (id SERIAL PRIMARY KEY, customer TEXT, form_id INT, amount INT, date TEXT, method TEXT)")
         id SERIAL PRIMARY KEY, form_no TEXT, date TEXT, name TEXT, id_no TEXT, tel TEXT,
         occupation TEXT, marriage TEXT, spouse TEXT, spouse_id TEXT, spouse_tel TEXT, spouse_occ TEXT,
         address TEXT, building TEXT, amount INT, amount_words TEXT, purpose TEXT, duration TEXT,
@@ -23,6 +22,7 @@ def init_db():
         g2_name TEXT, g2_id TEXT, g2_tel TEXT,
         interest INT, total INT
     )""")
+    cur.execute("CREATE TABLE IF NOT EXISTS payments (id SERIAL PRIMARY KEY, customer TEXT, form_id INT, amount INT, date TEXT, method TEXT)")
     conn.commit(); cur.close(); conn.close()
 try:
     init_db()
