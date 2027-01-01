@@ -14,6 +14,7 @@ def init_db():
     cur.execute("CREATE TABLE IF NOT EXISTS customers (id SERIAL PRIMARY KEY, name TEXT, id_no TEXT, tel TEXT)")
     cur.execute("CREATE TABLE IF NOT EXISTS loans (id SERIAL PRIMARY KEY, customer TEXT, amount INT, interest INT, total INT, date TEXT, status TEXT DEFAULT 'Active')")
     cur.execute("""CREATE TABLE IF NOT EXISTS loan_forms (
+    cur.execute("CREATE TABLE IF NOT EXISTS payments (id SERIAL PRIMARY KEY, customer TEXT, form_id INT, amount INT, date TEXT, method TEXT)")
         id SERIAL PRIMARY KEY, form_no TEXT, date TEXT, name TEXT, id_no TEXT, tel TEXT,
         occupation TEXT, marriage TEXT, spouse TEXT, spouse_id TEXT, spouse_tel TEXT, spouse_occ TEXT,
         address TEXT, building TEXT, amount INT, amount_words TEXT, purpose TEXT, duration TEXT,
@@ -52,29 +53,30 @@ def home():
         cur.execute("SELECT * FROM customers WHERE name ILIKE %s OR id_no ILIKE %s OR tel ILIKE %s ORDER BY id DESC", (like, like, like)); customers = cur.fetchall()
         cur.execute("SELECT * FROM loans WHERE customer ILIKE %s ORDER BY id DESC", (like,)); loans = cur.fetchall()
         cur.execute("SELECT * FROM loan_forms WHERE name ILIKE %s OR id_no ILIKE %s OR form_no ILIKE %s ORDER BY id DESC", (like, like, like)); forms = cur.fetchall()
+        cur.execute("SELECT * FROM payments WHERE customer ILIKE %s ORDER BY id DESC", (like,)); payments = cur.fetchall()
     else:
         cur.execute("SELECT * FROM customers ORDER BY id DESC"); customers = cur.fetchall()
         cur.execute("SELECT * FROM loans ORDER BY id DESC"); loans = cur.fetchall()
         cur.execute("SELECT * FROM loan_forms ORDER BY id DESC"); forms = cur.fetchall()
+        cur.execute("SELECT * FROM payments ORDER BY id DESC"); payments = cur.fetchall()
     cur.close(); conn.close()
 
-    cust_rows = ""
-    for c in customers:
-        cust_rows += f"<tr><td>{c['name']}</td><td>{c['id_no']}</td><td>{c['tel']}</td></tr>"
-    if not cust_rows:
-        cust_rows = "<tr><td colspan='3' style='text-align:center'>Hakuna customer</td></tr>"
-
-    loan_rows = ""
-    for l in loans:
-        loan_rows += f"<tr><td>{l['customer']}</td><td>{l['amount']}</td><td>{l['interest']}</td><td>{l['total']}</td><td>{l['date']}</td><td>{l['status']}</td></tr>"
-    if not loan_rows:
-        loan_rows = "<tr><td colspan='6' style='text-align:center'>Hakuna loan</td></tr>"
+    cust_rows = "".join([f"<tr><td>{c['name']}</td><td>{c['id_no']}</td><td>{c['tel']}</td></tr>" for c in customers]) or "<tr><td colspan='3' style='text-align:center'>Hakuna customer</td></tr>"
+    loan_rows = "".join([f"<tr><td>{l['customer']}</td><td>{l['amount']}</td><td>{l['interest']}</td><td>{l['total']}</td><td>{l['date']}</td><td>{l['status']}</td></tr>" for l in loans]) or "<tr><td colspan='6' style='text-align:center'>Hakuna loan</td></tr>"
 
     form_rows = ""
     for f in forms:
-        form_rows += f"<tr><td>{f['form_no']}</td><td>{f['name']}</td><td>{f['id_no']}</td><td>{f['amount']}</td><td>{f['interest']}</td><td>{f['total']}</td><td>{f['date']}</td><td><a class='small' href='/view_form/{f['id']}'>VIEW</a></td></tr>"
+        # hesabu payments za huyu
+        conn2 = get_db(); cur2 = conn2.cursor()
+        cur2.execute("SELECT COALESCE(SUM(amount),0) as s FROM payments WHERE form_id=%s", (f['id'],)); paid = cur2.fetchone()['s']
+        cur2.close(); conn2.close()
+        balance = f['total'] - paid
+        status = "✅ PAID" if balance <= 0 else f"Balance {balance}"
+        form_rows += f"<tr><td>{f['form_no']}</td><td>{f['name']}</td><td>{f['amount']}</td><td>{f['total']}</td><td>{paid}</td><td>{balance}</td><td>{status}</td><td><a class='small' href='/view_form/{f['id']}'>VIEW</a> <a class='small' style='background:#FFD700;color:#000' href='/add_payment?form_id={f['id']}&customer={f['name']}'>PAY</a></td></tr>"
     if not form_rows:
         form_rows = "<tr><td colspan='8' style='text-align:center'>Hakuna loan form</td></tr>"
+
+    pay_rows = "".join([f"<tr><td>{p['customer']}</td><td>{p['amount']}</td><td>{p['method']}</td><td>{p['date']}</td></tr>" for p in payments]) or "<tr><td colspan='4' style='text-align:center'>Hakuna payment bado</td></tr>"
 
     return f"""
     {STYLE}
@@ -86,32 +88,28 @@ def home():
     h3{{color:#0b4a7a;margin-top:25px}}
     .topbar{{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 15px;background:#fff;position:sticky;top:0;z-index:10;border-bottom:1px solid #ddd}}
     .mini{{padding:8px 12px;border-radius:20px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap}}
-    .m1{{background:#0b6e4f;color:#fff}} .m2{{background:#0b4a7a;color:#fff}} .m3{{background:#FFD700;color:#000}}
+    .m1{{background:#0b6e4f;color:#fff}} .m2{{background:#0b4a7a;color:#fff}} .m3{{background:#FFD700;color:#000}} .m4{{background:#FF6B00;color:#fff}}
     .searchbox{{flex:1;min-width:140px;display:flex;gap:5px}}
     .searchbox input{{padding:8px;border-radius:20px;border:1px solid #ccc;margin:0}}
     .searchbox button{{padding:8px 14px;border-radius:20px;width:auto;font-size:13px}}
     </style>
     <div class='top'><h2 style='margin:0'>JIJENGE FRIENDS S.H.G</h2><p style='margin:5px 0 0'>LENDING SYSTEM</p></div>
-
     <div class='topbar'>
       <a class='mini m1' href='/add_customer'>+ CUSTOMER</a>
       <a class='mini m2' href='/add_loan'>+ LOAN</a>
       <a class='mini m3' href='/loan_form'>📝 LOAN FORM</a>
-      <form class='searchbox' method='GET' action='/'>
-        <input name='q' placeholder='Search jina / ID...' value='{q}'>
-        <button type='submit'>🔍</button>
-      </form>
+      <a class='mini m4' href='/add_payment'>💵 PAYMENT</a>
+      <form class='searchbox' method='GET' action='/'><input name='q' placeholder='Search jina / ID...' value='{q}'><button type='submit'>🔍</button></form>
     </div>
-
     <div style='padding:0 15px'>
     <h3>👥 CUSTOMERS</h3>
     <table><tr><th>Name</th><th>ID No</th><th>Tel</th></tr>{cust_rows}</table>
-
     <h3>💰 LOANS</h3>
     <table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Date</th><th>Status</th></tr>{loan_rows}</table>
-
     <h3>📝 LOAN APPLICATION FORMS</h3>
-    <table><tr><th>Form No</th><th>Name</th><th>ID</th><th>Amount</th><th>Interest</th><th>Total</th><th>Date</th><th>Action</th></tr>{form_rows}</table>
+    <table><tr><th>Form No</th><th>Name</th><th>Amount</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Action</th></tr>{form_rows}</table>
+    <h3>💵 PAYMENTS</h3>
+    <table><tr><th>Customer</th><th>Amount Paid</th><th>Method</th><th>Date</th></tr>{pay_rows}</table>
     </div>
     """
 @app.route("/add_customer", methods=["GET","POST"])
@@ -221,7 +219,25 @@ def view_form(id):
     <br><button class='noprint' onclick='window.print()'>🖨️ PRINT FORM</button>
     <br><br><a class='noprint' href='/'>⬅ Rudi Home</a> | <a class='noprint' href='/loan_form'>+ New Form</a>
     """
-
+@app.route("/add_payment", methods=["GET", "POST"])
+def add_payment():
+    form_id = request.args.get("form_id", "")
+    customer = request.args.get("customer", "")
+    if request.method == "POST":
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("INSERT INTO payments (customer, form_id, amount, date, method) VALUES (%s,%s,%s,%s,%s)",
+                    (request.form["customer"], int(request.form["form_id"] or 0), int(request.form["amount"]), request.form["date"], request.form["method"]))
+        conn.commit(); cur.close(); conn.close()
+        return redirect("/")
+    return f"""{STYLE}<div class='box'><h2>💵 ADD PAYMENT</h2>
+    <form method='POST'>
+    Customer: <input name='customer' value='{customer}' required><br>
+    Form ID: <input name='form_id' value='{form_id}' placeholder='Form ID / No'><br>
+    Amount Paid: <input name='amount' type='number' required><br>
+    Method: <select name='method'><option>Cash</option><option>M-Pesa</option><option>Bank</option></select><br>
+    Date: <input name='date' type='date' required><br>
+    <button>SAVE PAYMENT</button>
+    </form><br><a href='/'>⬅ Rudi</a></div>"""
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
