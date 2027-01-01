@@ -45,29 +45,36 @@ button{background:#0b6e4f;color:#fff;padding:14px;width:100%;border:none;border-
 
 @app.route("/")
 def home():
+    q = request.args.get("q", "").strip()
     conn = get_db(); cur = conn.cursor()
-    cur.execute("SELECT * FROM customers ORDER BY id DESC"); customers = cur.fetchall()
-    cur.execute("SELECT * FROM loans ORDER BY id DESC"); loans = cur.fetchall()
-    cur.execute("SELECT * FROM loan_forms ORDER BY id DESC"); forms = cur.fetchall()
+    if q:
+        like = f"%{q}%"
+        cur.execute("SELECT * FROM customers WHERE name ILIKE %s OR id_no ILIKE %s OR tel ILIKE %s ORDER BY id DESC", (like, like, like)); customers = cur.fetchall()
+        cur.execute("SELECT * FROM loans WHERE customer ILIKE %s ORDER BY id DESC", (like,)); loans = cur.fetchall()
+        cur.execute("SELECT * FROM loan_forms WHERE name ILIKE %s OR id_no ILIKE %s OR form_no ILIKE %s ORDER BY id DESC", (like, like, like)); forms = cur.fetchall()
+    else:
+        cur.execute("SELECT * FROM customers ORDER BY id DESC"); customers = cur.fetchall()
+        cur.execute("SELECT * FROM loans ORDER BY id DESC"); loans = cur.fetchall()
+        cur.execute("SELECT * FROM loan_forms ORDER BY id DESC"); forms = cur.fetchall()
     cur.close(); conn.close()
 
     cust_rows = ""
     for c in customers:
         cust_rows += f"<tr><td>{c['name']}</td><td>{c['id_no']}</td><td>{c['tel']}</td></tr>"
     if not cust_rows:
-        cust_rows = "<tr><td colspan='3' style='text-align:center'>Hakuna customer bado</td></tr>"
+        cust_rows = "<tr><td colspan='3' style='text-align:center'>Hakuna customer</td></tr>"
 
     loan_rows = ""
     for l in loans:
         loan_rows += f"<tr><td>{l['customer']}</td><td>{l['amount']}</td><td>{l['interest']}</td><td>{l['total']}</td><td>{l['date']}</td><td>{l['status']}</td></tr>"
     if not loan_rows:
-        loan_rows = "<tr><td colspan='6' style='text-align:center'>Hakuna loan bado</td></tr>"
+        loan_rows = "<tr><td colspan='6' style='text-align:center'>Hakuna loan</td></tr>"
 
     form_rows = ""
     for f in forms:
         form_rows += f"<tr><td>{f['form_no']}</td><td>{f['name']}</td><td>{f['id_no']}</td><td>{f['amount']}</td><td>{f['interest']}</td><td>{f['total']}</td><td>{f['date']}</td><td><a class='small' href='/view_form/{f['id']}'>VIEW</a></td></tr>"
     if not form_rows:
-        form_rows = "<tr><td colspan='8' style='text-align:center'>Hakuna loan form bado</td></tr>"
+        form_rows = "<tr><td colspan='8' style='text-align:center'>Hakuna loan form</td></tr>"
 
     return f"""
     {STYLE}
@@ -77,8 +84,24 @@ def home():
     td{{padding:10px;border-bottom:1px solid #ddd}}
     tr:nth-child(even) td{{background:#f9f9f9}}
     h3{{color:#0b4a7a;margin-top:25px}}
+    .topbar{{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 15px;background:#fff;position:sticky;top:0;z-index:10;border-bottom:1px solid #ddd}}
+    .mini{{padding:8px 12px;border-radius:20px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap}}
+    .m1{{background:#0b6e4f;color:#fff}} .m2{{background:#0b4a7a;color:#fff}} .m3{{background:#FFD700;color:#000}}
+    .searchbox{{flex:1;min-width:140px;display:flex;gap:5px}}
+    .searchbox input{{padding:8px;border-radius:20px;border:1px solid #ccc;margin:0}}
+    .searchbox button{{padding:8px 14px;border-radius:20px;width:auto;font-size:13px}}
     </style>
-    <div class='top'><h2>JIJENGE FRIENDS S.H.G</h2><p>LENDING SYSTEM</p></div>
+    <div class='top'><h2 style='margin:0'>JIJENGE FRIENDS S.H.G</h2><p style='margin:5px 0 0'>LENDING SYSTEM</p></div>
+
+    <div class='topbar'>
+      <a class='mini m1' href='/add_customer'>+ CUSTOMER</a>
+      <a class='mini m2' href='/add_loan'>+ LOAN</a>
+      <a class='mini m3' href='/loan_form'>📝 LOAN FORM</a>
+      <form class='searchbox' method='GET' action='/'>
+        <input name='q' placeholder='Search jina / ID...' value='{q}'>
+        <button type='submit'>🔍</button>
+      </form>
+    </div>
 
     <div style='padding:0 15px'>
     <h3>👥 CUSTOMERS</h3>
@@ -89,13 +112,8 @@ def home():
 
     <h3>📝 LOAN APPLICATION FORMS</h3>
     <table><tr><th>Form No</th><th>Name</th><th>ID</th><th>Amount</th><th>Interest</th><th>Total</th><th>Date</th><th>Action</th></tr>{form_rows}</table>
-
-    <a class='btn' href='/add_customer'>+ ADD CUSTOMER</a>
-    <a class='btn' href='/add_loan'>+ ADD LOAN</a>
-    <a class='btn2' href='/loan_form'>📝 LOAN APPLICATION FORM</a>
     </div>
     """
-
 @app.route("/add_customer", methods=["GET","POST"])
 def add_customer():
     if request.method=="POST":
