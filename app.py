@@ -50,19 +50,46 @@ def home():
     cur.execute("SELECT * FROM loans ORDER BY id DESC"); loans = cur.fetchall()
     cur.execute("SELECT * FROM loan_forms ORDER BY id DESC"); forms = cur.fetchall()
     cur.close(); conn.close()
-    cust_html = "".join([f"<p>{c['name']} - {c['id_no']} - {c['tel']}</p>" for c in customers]) or "<p>Hakuna customer bado</p>"
-    loan_html = "".join([f"<p>{l['customer']} - Ksh {l['amount']} - Total {l['total']} - {l['date']}</p>" for l in loans]) or "<p>Hakuna loan bado</p>"
-    form_html = ""
+
+    cust_rows = ""
+    for c in customers:
+        cust_rows += f"<tr><td>{c['name']}</td><td>{c['id_no']}</td><td>{c['tel']}</td></tr>"
+    if not cust_rows:
+        cust_rows = "<tr><td colspan='3' style='text-align:center'>Hakuna customer bado</td></tr>"
+
+    loan_rows = ""
+    for l in loans:
+        loan_rows += f"<tr><td>{l['customer']}</td><td>{l['amount']}</td><td>{l['interest']}</td><td>{l['total']}</td><td>{l['date']}</td><td>{l['status']}</td></tr>"
+    if not loan_rows:
+        loan_rows = "<tr><td colspan='6' style='text-align:center'>Hakuna loan bado</td></tr>"
+
+    form_rows = ""
     for f in forms:
-        form_html += f"<p><b>{f['name']}</b> - Ksh {f['amount']} - {f['date']} - Form No {f['form_no']} &nbsp; <a class='small' href='/view_form/{f['id']}'>VIEW FORM</a></p>"
-    form_html = form_html or "<p>Hakuna loan form bado</p>"
+        form_rows += f"<tr><td>{f['form_no']}</td><td>{f['name']}</td><td>{f['id_no']}</td><td>{f['amount']}</td><td>{f['interest']}</td><td>{f['total']}</td><td>{f['date']}</td><td><a class='small' href='/view_form/{f['id']}'>VIEW</a></td></tr>"
+    if not form_rows:
+        form_rows = "<tr><td colspan='8' style='text-align:center'>Hakuna loan form bado</td></tr>"
+
     return f"""
     {STYLE}
+    <style>
+    table{{width:100%;border-collapse:collapse;background:#fff;margin:10px 0;display:block;overflow-x:auto;white-space:nowrap}}
+    th{{background:#0b6e4f;color:#fff;padding:10px;text-align:left}}
+    td{{padding:10px;border-bottom:1px solid #ddd}}
+    tr:nth-child(even) td{{background:#f9f9f9}}
+    h3{{color:#0b4a7a;margin-top:25px}}
+    </style>
     <div class='top'><h2>JIJENGE FRIENDS S.H.G</h2><p>LENDING SYSTEM</p></div>
-    <div class='card'><h3>Customers</h3>{cust_html}</div>
-    <div class='card'><h3>Loans</h3>{loan_html}</div>
-    <div class='card'><h3>📝 Loan Application Forms - Zilizojazwa</h3>{form_html}</div>
+
     <div style='padding:0 15px'>
+    <h3>👥 CUSTOMERS</h3>
+    <table><tr><th>Name</th><th>ID No</th><th>Tel</th></tr>{cust_rows}</table>
+
+    <h3>💰 LOANS</h3>
+    <table><tr><th>Customer</th><th>Amount</th><th>Interest</th><th>Total</th><th>Date</th><th>Status</th></tr>{loan_rows}</table>
+
+    <h3>📝 LOAN APPLICATION FORMS</h3>
+    <table><tr><th>Form No</th><th>Name</th><th>ID</th><th>Amount</th><th>Interest</th><th>Total</th><th>Date</th><th>Action</th></tr>{form_rows}</table>
+
     <a class='btn' href='/add_customer'>+ ADD CUSTOMER</a>
     <a class='btn' href='/add_loan'>+ ADD LOAN</a>
     <a class='btn2' href='/loan_form'>📝 LOAN APPLICATION FORM</a>
